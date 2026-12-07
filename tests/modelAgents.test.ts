@@ -118,19 +118,20 @@ describe('sequential Observer → Mapper orchestration', () => {
     expect(first.messages[0].content).not.toEqual(second.messages[0].content);
     expect(first.messages[0].content).toContain('Observer');
     expect(second.messages[0].content).toContain('Mapper');
-    expect(first.messages[0].content).toContain('3-4');
+    expect(first.messages[0].content).toContain('group-chat');
+    expect(first.messages[0].content).toContain('desiredState');
     expect(first.messages[0].content).toContain('simulated');
-    expect(second.messages[0].content).toContain('proposed');
+    expect(second.messages[0].content).toContain('allowedGoal');
     expect(JSON.parse(first.messages[1].content).event.history).toEqual(event.history);
     expect(JSON.parse(second.messages[1].content)).toMatchObject({
       observer,
       event,
       currentCell: { goal: 'focus', musicId: 'bedroom_pop', weight: 0.5, n: 1 },
-      constraints: { allowedGoal: 'focus', allowedMusicId: 'bedroom_pop', minimum: 0.5, maximum: 0.75, maxAbsoluteDelta: 0.25 },
+      constraints: { allowedGoal: 'focus', allowedMusicId: 'bedroom_pop', minimum: 0.52, maximum: 0.75, maxAbsoluteDelta: 0.25 },
     });
     expect(first.format).toMatchObject({ properties: { signal: { enum: ['positive'] } }, additionalProperties: false });
     expect(second.format).toMatchObject({ properties: {
-      goal: { enum: ['focus'] }, musicId: { enum: ['bedroom_pop'] }, weight: { minimum: 0.5, maximum: 0.75 },
+      goal: { enum: ['focus'] }, musicId: { enum: ['bedroom_pop'] }, weight: { minimum: 0.52, maximum: 0.75 },
     }, additionalProperties: false });
     for (const call of [first, second]) {
       expect(call.stream).toBe(false);
@@ -158,15 +159,15 @@ describe('sequential Observer → Mapper orchestration', () => {
   });
 
   it.each([
-    ['like', 0.5, 0.5], ['like', 0.5, 0.75], ['like', 0.9, 1], ['like', 1, 1],
-    ['dislike', 0.5, 0.25], ['dislike', 0.5, 0.5], ['dislike', 0.1, 0], ['dislike', 0, 0],
+    ['like', 0.5, 0.52], ['like', 0.5, 0.75], ['like', 0.9, 1], ['like', 1, 1],
+    ['dislike', 0.5, 0.25], ['dislike', 0.5, 0.48], ['dislike', 0.1, 0], ['dislike', 0, 0],
   ] as const)('accepts constrained %s weight %s → %s', async (kind, previous, next) => {
     const event = request({ kind, mapping: { weight: previous, n: 1 } });
     await expect(runAgents(event, { callModel: caller(observation(expectedSignal(event)), proposal(next)) })).resolves.toMatchObject({ mapper: { weight: next } });
   });
 
   it.each([
-    ['like', 0.49], ['like', 0.750001], ['dislike', 0.51], ['dislike', 0.249999],
+    ['like', 0.49], ['like', 0.5], ['like', 0.750001], ['dislike', 0.51], ['dislike', 0.5], ['dislike', 0.249999],
   ] as const)('rejects wrong direction or excessive delta for %s: %s', async (kind, weight) => {
     const event = request({ kind });
     await expect(runAgents(event, { callModel: caller(observation(expectedSignal(event)), proposal(weight)) })).rejects.toMatchObject({ status: 502, code: 'invalid_model_output' });

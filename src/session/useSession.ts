@@ -204,10 +204,8 @@ export function useSession() {
         const next = mapWeight(run.current.stateMap, goal, NODE_BY_ID[action.musicId]);
         const changed = next.n !== prior.n;
         const mappingNote = `${GOAL_NAME[goal]} → ${action.genre}: ${prior.weight.toFixed(2)} → ${next.weight.toFixed(2)} (n=${next.n})`;
-        const tap = kind === 'dislike' ? 'Not for me' : kind === 'like' ? 'Like' : kind === 'switch' ? 'Switch' : kind;
-        const metadata = { model: result.model, subject: `${tap} · ${GOAL_NAME[goal]} → ${action.genre}` };
-        report('observer', result.observer.analysis, metadata);
-        report('mapper', `${result.mapper.reason}\n\n${changed ? 'Applied' : 'Unchanged'} · ${mappingNote}. Other mappings are unchanged.`, metadata);
+        report('observer', result.observer.analysis, { model: result.model });
+        report('mapper', result.mapper.reason, { model: result.model, subject: changed ? '✓ saved to map' : '· no change' });
         pushEvent('mapping', `${result.model} · ${changed ? 'Applied' : 'Held'} ${mappingNote}`);
         if (outcome) outcome.mode = result.model === RULE_MODEL ? "rule-agents" : `llm:${result.model}`;
         save();
@@ -277,12 +275,14 @@ export function useSession() {
   }, []);
 
   const finalize = useCallback(
-    (feedback?: FeedbackKind, reason?: 'switch' | 'ended'): { reward?: number; note: string } => {
+    (feedback?: FeedbackKind, _reason?: 'switch' | 'ended'): { reward?: number; note: string } => {
       const sel = run.current.selected;
       const before = run.current.before;
       const hub = hubRef.current;
       if (!sel || !before || !hub) return { note: 'no action to evaluate' };
-      const goal = run.current.actionGoal;
+      // Ratings count toward the state the listener has selected NOW, even if this song was
+      // planned under an earlier state.
+      const goal = run.current.goal;
       const trackId = engineRef.current?.playback().track?.id;
       if (feedback === 'dislike' && trackId && !run.current.blockedTrackIds.includes(trackId)) {
         run.current.blockedTrackIds = [...run.current.blockedTrackIds, trackId];
@@ -312,7 +312,7 @@ export function useSession() {
         reward: result.reward,
         rated: result.rated,
         timestamp: Date.now(),
-        mode: feedback || reason === 'switch' ? 'model-pending' : 'unrated',
+        mode: feedback === 'like' || feedback === 'dislike' ? 'model-pending' : 'unrated',
       };
       run.current.outcomes = boundOutcomes([...run.current.outcomes, outcome]);
       run.current.feedbackGiven = true;
@@ -325,7 +325,7 @@ export function useSession() {
       );
       save();
       setUi((p) => ({ ...p, feedbackGiven: true, lastOutcome: outcome, lastNote: result.note, memory: run.current.memory, stateMap: run.current.stateMap, events: [...run.current.events] }));
-      if (feedback || reason === 'switch') analyzeTap(feedback ?? 'switch', sel, goal, after, false, outcome);
+      if (feedback === 'like' || feedback === 'dislike') analyzeTap(feedback, sel, goal, after, false, outcome);
       return result;
     },
     [analyzeTap, save],
@@ -409,21 +409,21 @@ export function useSession() {
     (kind: FeedbackKind) => {
       if (!run.current.active || !run.current.selected || run.current.feedbackGiven) return;
       const sel = run.current.selected;
-      report('listener', `You tapped ${kind === 'like' ? 'Like' : kind === 'neutral' ? 'Neutral' : kind === 'dislike' ? 'Not for me' : 'Skip'} on ${sel.genre}.`);
+      if (kind === 'like' || kind === 'dislike') report('listener', `${kind === 'like' ? '❤️ Liked' : '✕ Not for me'} · ${sel.genre} · ${GOAL_NAME[run.current.goal]}`);
       const { reward, note } = finalize(kind);
       if (kind === 'like' || kind === 'neutral') {
         setUi((p) => ({
           ...p,
           notice:
             reward !== undefined
-              ? `Saved ${kind} for ${sel.genre}. It keeps playing while the local AI agents analyze your feedback.`
+              ? `Saved ${kind} for ${sel.genre}. It keeps playing while the agents talk it over.`
               : `Noted ${kind} for ${sel.genre}. It keeps playing.`,
         }));
         return;
       }
       planNext(
         reward !== undefined
-          ? `${kind} saved for ${sel.genre}. Playing something else while the local agents analyze; mapping changes will inform upcoming picks.`
+          ? `${kind} saved for ${sel.genre}. Playing something else while the agents talk it over.`
           : `${note}. Dealing the next card.`,
       );
     },
@@ -433,14 +433,8 @@ export function useSession() {
   const switchTrack = useCallback(() => {
     const selected = run.current.selected;
     if (!run.current.active || !selected) return;
-    report('listener', `You tapped Switch from ${selected.genre}.`);
     const rated = run.current.feedbackGiven;
-    if (!rated) {
-      finalize(undefined, 'switch');
-    } else {
-      const snapshot = hubRef.current?.snapshot();
-      if (snapshot) analyzeTap('switch', selected, run.current.actionGoal, snapshot, true);
-    }
+    if (!rated) finalize(undefined, 'switch');
     const notice = rated
       ? `Switched from ${selected.genre}. Your rating is saved; no extra rating recorded.`
       : `Switched from ${selected.genre} without rating it. Learned preferences are unchanged.`;
@@ -512,8 +506,8 @@ export function useSession() {
     if (run.current.active) {
       if (run.current.goal === goal) return;
       run.current.goal = goal;
-      pushEvent('policy', `Next recommendation will use ${goal}; the current song keeps playing.`);
-      setUi((p) => ({ ...p, goal, notice: `Next song will use ${goal}.`, events: [...run.current.events] }));
+      pushEvent('policy', `Desired state is now ${goal}: ratings count toward ${goal} and the next song is picked for it.`);
+      setUi((p) => ({ ...p, goal, notice: `Now ${goal}. Ratings count toward ${goal}.`, events: [...run.current.events] }));
       return;
     }
     setUi((p) => ({ ...p, goal }));
