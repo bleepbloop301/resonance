@@ -118,7 +118,10 @@ export default function App() {
               {snap && (
                 <section className="setting" aria-label="Current simulated setting">
                   <span className="setting__label">Simulated setting</span>
-                  <SettingIcons activity={snap.activity} noiseBand={snap.noiseBand} locationLabel={snap.locationLabel} />
+                  <div className="setting__row">
+                    <SettingIcons activity={snap.activity} noiseBand={snap.noiseBand} locationLabel={snap.locationLabel} />
+                    <RandomizePosition onRandomize={randomizePosition} />
+                  </div>
                   <p className="setting__description">{settingDescription(snap)}</p>
                   <p className="setting__metrics">
                     <span>{snap.timeOfDay}</span>
@@ -133,7 +136,6 @@ export default function App() {
                     <button key={g} className={`state-pill ${ui.goal === g ? 'state-pill--on' : ''}`} onClick={() => setGoal(g)} aria-pressed={ui.goal === g}>{GOAL_LABEL[g]}</button>
                   ))}
                 </div>
-                <RandomizePosition onRandomize={randomizePosition} />
               </section>
               <section className="listen" aria-label="Music player">
                 {sel && selScored ? (

@@ -66,6 +66,9 @@ h1, h2, h3, p { margin-top: 0; }
 .player { max-width: 440px; margin: 4px auto 0; }
 .setting { padding: 0 4px; margin-bottom: 20px; }
 .setting__label { color: var(--faint); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; }
+.setting__row { display: flex; align-items: flex-start; gap: 8px; }
+.setting__row .setting-icons { flex: 1 1 auto; }
+.setting__row .randomize { margin-top: 10px; width: 36px; height: 36px; border-color: var(--line-2); background: var(--surface); }
 .setting__description { margin: 7px 0 6px; color: var(--text); font-size: 14px; line-height: 1.5; }
 .setting__metrics { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .setting__metrics span:first-child { text-transform: capitalize; }

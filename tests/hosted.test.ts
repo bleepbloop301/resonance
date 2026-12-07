@@ -93,3 +93,16 @@ describe('agent evidence', () => {
     expect(repeat.observer.analysis).toMatch(/Relax/);
   });
 });
+
+describe('labelMapperReason', () => {
+  it('adds the state and genre when the model wrote bare numbers', async () => {
+    const { labelMapperReason } = await import('../src/agent/model');
+    expect(labelMapperReason('raise it nicely. 0.75 → 0.80', 'Focus', 'bedroom pop', 0.75, 0.8)).toBe('raise it nicely. Focus → bedroom pop 0.75 → 0.80');
+  });
+  it('replaces an existing label with the applied numbers and appends when missing', async () => {
+    const { labelMapperReason } = await import('../src/agent/model');
+    expect(labelMapperReason('so small nudge up ↗️. Relax → bossa nova 0.90 → 0.93', 'Relax', 'bossa nova', 0.9, 0.93)).toBe('so small nudge up ↗️. Relax → bossa nova 0.90 → 0.93');
+    expect(labelMapperReason('boosting it 🎶', 'Relax', 'bossa nova', 0.5, 0.6)).toBe('boosting it 🎶 Relax → bossa nova 0.50 → 0.60');
+    expect(labelMapperReason('boosting it', 'Relax', 'bossa nova', 0.5, 0.6)).toBe('boosting it. Relax → bossa nova 0.50 → 0.60');
+  });
+});

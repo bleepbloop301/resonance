@@ -74,3 +74,18 @@ export function applyAgentMapping(map: StateMusicMap, request: AgentRequest, res
   }
   return { cells: { ...map.cells, [key]: { n: request.mapping.n + 1, mean: result.mapper.weight } } };
 }
+
+// The Mapper's message always ends with the exact change it made ("Relax → bossa nova 0.60 → 0.70"),
+// whatever the model wrote: a trailing number change (with or without a label) is replaced by the real one.
+export function labelMapperReason(reason: string, state: string, genre: string, from: number, to: number): string {
+  let text = reason.trim();
+  const tail = text.match(/\d(?:\.\d+)?\s*→\s*\d(?:\.\d+)?\s*\.?\s*$/);
+  if (tail) {
+    text = text.slice(0, tail.index);
+    const lastStop = Math.max(text.lastIndexOf('.'), text.lastIndexOf('!'), text.lastIndexOf('?'));
+    if (text.slice(lastStop + 1).includes('→')) text = text.slice(0, lastStop + 1);
+    text = text.trimEnd();
+  }
+  if (text && /[\p{L}\p{N}]$/u.test(text)) text += '.';
+  return `${text} ${state} → ${genre} ${from.toFixed(2)} → ${to.toFixed(2)}`.trim();
+}

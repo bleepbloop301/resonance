@@ -7,7 +7,7 @@ import { planAndScore } from '../agent/planner';
 import type { SelectionReport } from '../agent/selection';
 import { computeReward } from '../agent/reward';
 import { heuristicBelief } from '../agent/perception';
-import { agentHealth, applyAgentMapping, requestAgents, type AgentRequest, type AgentResult } from '../agent/model';
+import { agentHealth, applyAgentMapping, labelMapperReason, requestAgents, type AgentRequest, type AgentResult } from '../agent/model';
 import { RULE_MODEL, runRuleAgents } from '../agent/ruleAgents';
 import { BROWSER_MODEL_LABEL, loadBrowserLlm, runBrowserAgents, wantsAutoload, webGpuAvailable, type BrowserLlmState } from '../agent/browserLlm';
 import type { Action, AgentMessage, BanditState, Belief, FeedbackKind, Goal, Outcome, ScoredAction, SensorSnapshot, StateMusicMap, TimelineEvent } from '../agent/types';
@@ -208,7 +208,7 @@ export function useSession() {
         const afterCell = run.current.stateMap.cells[cellKey];
         const mappingNote = `${GOAL_NAME[goal]} → ${action.genre}: ${prior.weight.toFixed(2)} → ${next.weight.toFixed(2)} (n=${next.n})`;
         report('observer', result.observer.analysis, { model: result.model });
-        report('mapper', result.mapper.reason, {
+        report('mapper', changed ? labelMapperReason(result.mapper.reason, GOAL_NAME[goal], action.genre, prior.weight, next.weight) : result.mapper.reason, {
           model: result.model,
           subject: changed ? '✓ saved to map' : '· no change',
           change: changed && afterCell ? { id: `${Date.now()}-${cellKey}`, goal, musicId: action.musicId, genre: action.genre, before: beforeCell, after: afterCell, fromWeight: prior.weight } : undefined,
