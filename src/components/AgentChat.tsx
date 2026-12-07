@@ -11,14 +11,15 @@ interface Props {
   error: string;
   browserLlm: BrowserLlmState;
   onEnableBrowserLlm: () => void;
+  onUndo: (changeId: string) => void;
 }
 
 const AGENTS = {
-  observer: { name: 'Observer', emoji: '👀', job: 'reads your tap' },
-  mapper: { name: 'Mapper', emoji: '🧭', job: 'updates the map' },
+  observer: { name: 'Observer', emoji: '👀', job: 'Reads your action, whether you liked or disliked a track.' },
+  mapper: { name: 'Mapper', emoji: '🧭', job: 'Updates the map to fit your preference more.' },
 } as const;
 
-export function AgentChat({ messages, model, pending, error, browserLlm, onEnableBrowserLlm }: Props) {
+export function AgentChat({ messages, model, pending, error, browserLlm, onEnableBrowserLlm, onUndo }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,7 +71,10 @@ export function AgentChat({ messages, model, pending, error, browserLlm, onEnabl
             <div className="gc__body">
               <span className="gc__name">{AGENTS[message.from].name}</span>
               <p className="gc__bubble">{message.text}</p>
-              {message.subject && <span className="gc__chip">{message.subject}</span>}
+              {message.subject && <span className={`gc__chip ${message.change?.undone ? 'is-undone' : ''}`}>{message.subject}</span>}
+              {message.change && !message.change.undone && (
+                <button className="gc__undo" onClick={() => onUndo(message.change!.id)}>↩ Take back this map change</button>
+              )}
             </div>
           </div>
         ))}

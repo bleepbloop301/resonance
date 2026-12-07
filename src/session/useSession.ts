@@ -134,7 +134,7 @@ export function useSession() {
     run.current.events = [...run.current.events.slice(-(MAX_EVENTS - 1)), event(kind, text)];
   };
 
-  const report = (from: AgentMessage['from'], text: string, metadata: Pick<AgentMessage, 'model' | 'subject'> = {}) => {
+  const report = (from: AgentMessage['from'], text: string, metadata: Pick<AgentMessage, 'model' | 'subject' | 'change'> = {}) => {
     run.current.agentLog = [...run.current.agentLog.slice(-(MAX_MESSAGES - 1)), { t: Date.now(), from, text, ...metadata }];
     setUi((p) => ({ ...p, agentLog: run.current.agentLog }));
   };
@@ -200,12 +200,19 @@ export function useSession() {
         }
         if (epoch !== agentEpoch.current || !run.current.active) return;
         if (fallback) pushEvent('system', fallback);
+        const cellKey = `${goal}|${action.musicId}`;
+        const beforeCell = run.current.stateMap.cells[cellKey];
         run.current.stateMap = applyAgentMapping(run.current.stateMap, request, result);
         const next = mapWeight(run.current.stateMap, goal, NODE_BY_ID[action.musicId]);
         const changed = next.n !== prior.n;
+        const afterCell = run.current.stateMap.cells[cellKey];
         const mappingNote = `${GOAL_NAME[goal]} → ${action.genre}: ${prior.weight.toFixed(2)} → ${next.weight.toFixed(2)} (n=${next.n})`;
         report('observer', result.observer.analysis, { model: result.model });
-        report('mapper', result.mapper.reason, { model: result.model, subject: changed ? '✓ saved to map' : '· no change' });
+        report('mapper', result.mapper.reason, {
+          model: result.model,
+          subject: changed ? '✓ saved to map' : '· no change',
+          change: changed && afterCell ? { id: `${Date.now()}-${cellKey}`, goal, musicId: action.musicId, genre: action.genre, before: beforeCell, after: afterCell, fromWeight: prior.weight } : undefined,
+        });
         pushEvent('mapping', `${result.model} · ${changed ? 'Applied' : 'Held'} ${mappingNote}`);
         if (outcome) outcome.mode = result.model === RULE_MODEL ? "rule-agents" : `llm:${result.model}`;
         save();
@@ -514,6 +521,33 @@ export function useSession() {
   }, []);
   const setTargetCadence = useCallback((targetCadence: number) => setUi((p) => ({ ...p, targetCadence })), []);
 
+  // Take back one Mapper change. If the cell is still exactly as that change left it, restore it
+  // precisely; if later changes landed on top, remove just this change's contribution.
+  const undoMapChange = useCallback((changeId: string) => {
+    const message = run.current.agentLog.find((m) => m.change?.id === changeId);
+    const change = message?.change;
+    if (!message || !change || change.undone) return;
+    const key = `${change.goal}|${change.musicId}`;
+    const cells = { ...run.current.stateMap.cells };
+    const current = cells[key];
+    if (current && current.n === change.after.n && Math.abs(current.mean - change.after.mean) < 1e-9) {
+      if (change.before) cells[key] = change.before; else delete cells[key];
+    } else if (current) {
+      const n = current.n - 1;
+      const mean = Math.min(1, Math.max(0, current.mean - (change.after.mean - change.fromWeight)));
+      if (n <= 0 && !change.before) delete cells[key]; else cells[key] = { n: Math.max(1, n), mean };
+    }
+    run.current.stateMap = { cells };
+    const restored = mapWeight(run.current.stateMap, change.goal, NODE_BY_ID[change.musicId]);
+    run.current.agentLog = [
+      ...run.current.agentLog.map((m) => m.change?.id === changeId ? { ...m, change: { ...change, undone: true }, subject: '↩ taken back' } : m),
+      { t: Date.now(), from: 'listener' as const, text: `↩ You took back the change · ${GOAL_NAME[change.goal]} → ${change.genre} back to ${restored.weight.toFixed(2)}` },
+    ].slice(-MAX_MESSAGES);
+    pushEvent('mapping', `Taken back · ${GOAL_NAME[change.goal]} → ${change.genre} ${change.after.mean.toFixed(2)} → ${restored.weight.toFixed(2)}`);
+    save();
+    setUi((p) => ({ ...p, stateMap: run.current.stateMap, agentLog: run.current.agentLog, events: [...run.current.events] }));
+  }, [save]);
+
   const enableBrowserAgents = useCallback(() => {
     if (!webGpuAvailable()) {
       setUi((p) => ({ ...p, browserLlm: { status: 'unsupported', progress: 0, text: 'This browser has no WebGPU. Try desktop Chrome or Edge.' } }));
@@ -554,5 +588,5 @@ export function useSession() {
     hubRef.current?.stop();
   }, []);
 
-  return { ui, start, stop, sendFeedback, switchTrack, togglePause, setVolume, randomizePosition, clearMemory, setGoal, setTargetCadence, enableBrowserAgents };
+  return { ui, start, stop, sendFeedback, switchTrack, togglePause, setVolume, randomizePosition, clearMemory, setGoal, setTargetCadence, enableBrowserAgents, undoMapChange };
 }

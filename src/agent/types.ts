@@ -133,6 +133,8 @@ export interface AgentMessage {
   text: string;
   model?: string;
   subject?: string;
+  /** A map change the Mapper applied; the listener can take it back. */
+  change?: { id: string; goal: Goal; musicId: string; genre: string; before?: MapCell; after: MapCell; fromWeight: number; undone?: boolean };
 }
 
 export interface PersistedState {

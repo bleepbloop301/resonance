@@ -384,10 +384,9 @@ h1, h2, h3, p { margin-top: 0; }
 
 /* ---- Agent page: crew header + group chat --------------------------------------------- */
 .chat-card { --obs: #7cc8ff; --map: #d8ff5f; }
-.crew { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-@media (max-width: 420px) { .crew__text small { display: none; } .crew__model { max-width: 30%; } }
-.crew__agent { display: inline-flex; align-items: center; gap: 8px; }
-.crew__avatar { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; background: var(--surface-2); border: 1px solid var(--line-2); }
+.crew { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.crew__agent { display: flex; align-items: flex-start; gap: 9px; padding: 10px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.crew__avatar { flex: 0 0 auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; background: var(--surface-2); border: 1px solid var(--line-2); }
 .crew__agent--observer .crew__avatar { border-color: color-mix(in srgb, var(--obs) 45%, var(--line-2)); }
 .crew__agent--mapper .crew__avatar { border-color: color-mix(in srgb, var(--map) 45%, var(--line-2)); }
 .crew__agent.is-busy .crew__avatar { animation: pulse 1.1s ease-in-out infinite; }
@@ -396,9 +395,9 @@ h1, h2, h3, p { margin-top: 0; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--agent) 22%, transparent); } }
 .crew__text { display: flex; flex-direction: column; line-height: 1.2; }
 .crew__text b { font-size: 13px; font-weight: 600; color: var(--agent); }
-.crew__text small { font-size: 10.5px; color: var(--faint); }
-.crew__arrow { margin: 0 4px 0 6px; color: var(--faint); }
-.crew__model { margin-left: auto; padding: 3px 9px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--muted); font-size: 10px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crew__text small { margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--muted); }
+.crew__arrow { display: none; }
+.crew__model { grid-column: 1 / -1; justify-self: end; padding: 3px 9px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--muted); font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .llm-offer { margin: 0 0 12px; }
 .llm-offer .ghost { width: 100%; font-size: 12px; }
 .llm-offer p { margin: 6px 0 0; }
@@ -420,6 +419,9 @@ h1, h2, h3, p { margin-top: 0; }
 .gc__row--observer .gc__bubble { background: #1b2733; color: #e6f3ff; border-bottom-left-radius: 5px; }
 .gc__row--mapper .gc__bubble { background: #2a3217; color: #f3ffd6; border-bottom-right-radius: 5px; }
 .gc__chip { padding: 2px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--map) 35%, var(--line-2)); color: var(--map); font-size: 10px; font-variant-numeric: tabular-nums; }
+.gc__chip.is-undone { color: var(--faint); border-color: var(--line-2); text-decoration: line-through; }
+.gc__undo { margin-top: 2px; padding: 5px 10px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--muted); font-size: 11px; }
+.gc__undo:hover { color: var(--text); border-color: var(--muted); background: var(--surface-2); }
 .gc__typing { display: inline-flex; gap: 4px; padding: 11px 14px; }
 .gc__typing i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.4; animation: dot 1s ease-in-out infinite; }
 .gc__typing i:nth-child(2) { animation-delay: 0.15s; }

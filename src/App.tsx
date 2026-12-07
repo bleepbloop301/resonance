@@ -62,7 +62,7 @@ function candidateRow(s: ScoredAction, selectedId: string | null): ReactNode {
 }
 
 export default function App() {
-  const { ui, start, stop, sendFeedback, switchTrack, togglePause, setVolume, randomizePosition, clearMemory, setGoal, setTargetCadence, enableBrowserAgents } = useSession();
+  const { ui, start, stop, sendFeedback, switchTrack, togglePause, setVolume, randomizePosition, clearMemory, setGoal, setTargetCadence, enableBrowserAgents, undoMapChange } = useSession();
   const [page, setPage] = useState<'listen' | 'agent' | 'maps'>('listen');
   const snap = ui.snapshot;
   const sel = ui.selected;
@@ -171,7 +171,7 @@ export default function App() {
             </section>
           ) : (
             <div className="agent-page">
-              <AgentChat messages={ui.agentLog} selection={ui.selection?.summary} model={ui.agentModel} pending={ui.agentPending} error={ui.agentError} browserLlm={ui.browserLlm} onEnableBrowserLlm={enableBrowserAgents} />
+              <AgentChat messages={ui.agentLog} selection={ui.selection?.summary} model={ui.agentModel} pending={ui.agentPending} error={ui.agentError} browserLlm={ui.browserLlm} onEnableBrowserLlm={enableBrowserAgents} onUndo={undoMapChange} />
 
               <details className="disclosure">
                 <summary>Sensors &amp; playback <span>{snap ? `${snap.activity} · ${snap.noiseBand}` : 'idle'}</span></summary>

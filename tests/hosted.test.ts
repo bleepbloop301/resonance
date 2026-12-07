@@ -68,3 +68,28 @@ describe('hosted (OpenAI-compatible) mode', () => {
     expect(result.mapper.weight).toBe(0.6);
   });
 });
+
+describe('agent evidence', () => {
+  it('combines history across states and context fit', async () => {
+    const { agentFacts } = await import('../server/agents');
+    const f = agentFacts({
+      ...base, goal: 'relax', musicId: 'bossa_nova', genre: 'bossa nova',
+      context: { activity: 'run', noiseBand: 'loud', timeOfDay: 'evening', simulated: true },
+      history: [
+        { goal: 'relax', musicId: 'bossa_nova', feedback: 'like', activity: 'still', noiseBand: 'quiet' },
+        { goal: 'focus', musicId: 'bossa_nova', feedback: 'like', activity: 'still', noiseBand: 'quiet' },
+        { goal: 'relax', musicId: 'quiet_storm', feedback: 'dislike', activity: 'still', noiseBand: 'quiet' },
+      ],
+    });
+    expect(f).toMatchObject({ desiredState: 'relax', contextFit: 'unusual', sameStateGenre: { likes: 1, dislikes: 0 }, sameGenreOtherStates: { likes: 1 }, sameStateOtherGenres: { disliked: ['quiet storm'] } });
+  });
+  it('the rule Mapper steps more on consistent evidence than on a first rating in an unusual context', () => {
+    const first = runRuleAgents({ ...base, context: { activity: 'run', noiseBand: 'loud', timeOfDay: 'night', simulated: true } });
+    const repeat = runRuleAgents({ ...base, history: [
+      { goal: 'relax', musicId: 'bossa_nova', feedback: 'like', activity: 'still', noiseBand: 'quiet' },
+      { goal: 'focus', musicId: 'bossa_nova', feedback: 'like', activity: 'still', noiseBand: 'quiet' },
+    ] });
+    expect(repeat.mapper.weight - 0.5).toBeGreaterThan(first.mapper.weight - 0.5);
+    expect(repeat.observer.analysis).toMatch(/Relax/);
+  });
+});
