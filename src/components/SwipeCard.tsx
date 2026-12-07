@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action, Goal, ScoredAction } from '../agent/types';
 import type { PlaybackInfo } from '../audio/library';
+import { paletteFor } from '../audio/palette';
 
 interface Props {
   action: Action;
@@ -67,6 +68,7 @@ export function SwipeCard({ action, playback, feedbackGiven, paused, onLike, onD
   const elapsed = Number.isFinite(playback.elapsed) ? Math.max(0, Math.floor(playback.elapsed)) : 0;
   const duration = playback.track?.duration;
   const progress = duration && duration > 0 ? Math.min(100, elapsed / duration * 100) : null;
+  const palette = paletteFor(action.musicId);
   const resting = paused || playback.source === 'idle' || playback.source === 'loading';
 
   return (
@@ -76,12 +78,13 @@ export function SwipeCard({ action, playback, feedbackGiven, paused, onLike, onD
         <div className="swipe__back swipe__back--1" aria-hidden="true" />
       <div
         className={`swipe__card ${drag.active ? 'is-dragging' : ''} ${exit ? 'is-exit' : ''} ${resting ? 'is-paused' : ''}`}
-        style={{ transform: `translate(${x}px, ${drag.y * 0.15}px) rotate(${rot}deg)` }}
+        style={{ transform: `translate(${x}px, ${drag.y * 0.15}px) rotate(${rot}deg)`, '--c1': palette[0], '--c2': palette[1], '--c3': palette[2] } as React.CSSProperties}
         onPointerDown={begin}
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={() => setDrag({ x: 0, y: 0, active: false })}
       >
+        <div className="swipe__glow" aria-hidden="true"><i /><i /><i /></div>
         <div className="swipe__stamp swipe__stamp--like" style={{ opacity: Math.min(Math.max(drag.x / 90, 0), 1) }} aria-hidden="true">Like</div>
         <div className="swipe__stamp swipe__stamp--nope" style={{ opacity: Math.min(Math.max(-drag.x / 90, 0), 1) }} aria-hidden="true">Next</div>
         <div className="swipe__head">

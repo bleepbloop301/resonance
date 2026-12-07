@@ -24,11 +24,12 @@ Guardrails, enforced on both server and client, so a model cannot corrupt the ma
 - **Freshness:** stale proposals are discarded.
 - **Untrusted text:** the agents' text is treated as data, never as instructions.
 
-Three ways to run the same pair:
+Four ways to run the same pair:
 
 | Mode | When | Model |
 |---|---|---|
 | **Hosted LLM** | Deploy with `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` set | any OpenAI-compatible endpoint (e.g. Groq `llama-3.1-8b-instant`, free tier) |
+| **In-browser LLM** | Agent tab → *Run LLM agents in this browser* (WebGPU; remembered per browser) | Qwen2.5-1.5B via WebLLM, about 1 GB downloaded once, no server or key |
 | **Local LLM** | `npm start` with Ollama running | `llama3.2:3b` by default (`OLLAMA_MODEL`) |
 | **Rule-based** | no model reachable | deterministic Observer + Mapper in the browser, same hand-off and same validator |
 
@@ -68,7 +69,7 @@ cd resonance
 npm install
 npm run dev          # http://localhost:5173  (rule-based agents)
 npm start            # app + local agent API (uses Ollama if running)
-npm test             # 267 tests
+npm test             # 269 tests
 npm run build        # bundles the API functions, typechecks, builds dist/
 ```
 
@@ -87,7 +88,8 @@ changing those, run `npm run build:api`.
 
 ## Demo script (2 min)
 
-1. Pick **Relax** → **Start listening**. A bossa nova or quiet-storm recording plays.
+0. Before presenting, open the **Agent** tab once and tap *Run LLM agents in this browser* so the model is cached.
+1. Pick **Relax** → **Start listening**. A bossa nova or quiet-storm recording plays; the card glows in the genre's colours and the setting chips animate (walking figure, indoors/outdoors, sound level).
 2. **Agent** tab: tap **Like**. The Observer reports a positive signal and the Mapper reads it and
    proposes a raise for `relax → bossa nova`. **Maps** shows the weight move.
 3. Tap **Not for me** on another song. That recording is blocked, the Mapper lowers its cell a
@@ -101,6 +103,7 @@ changing those, run `npm run build:api`.
 | Path | What |
 |---|---|
 | `src/agent/ruleAgents.ts` | rule-based Observer + Mapper (browser) |
+| `src/agent/browserLlm.ts` | in-browser LLM (WebLLM) running the same prompts and validators |
 | `server/agents.ts` | LLM Observer + Mapper: prompts, schemas, validators, Ollama + hosted callers |
 | `server/vercel.ts`, `api/agents/` | Vercel functions (bundled) |
 | `src/agent/model.ts` | client contract and validator shared by both modes |

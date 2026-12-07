@@ -9,6 +9,7 @@ import { computeReward } from '../agent/reward';
 import { heuristicBelief } from '../agent/perception';
 import { agentHealth, applyAgentMapping, requestAgents, type AgentRequest, type AgentResult } from '../agent/model';
 import { RULE_MODEL, runRuleAgents } from '../agent/ruleAgents';
+import { BROWSER_MODEL_LABEL, loadBrowserLlm, runBrowserAgents, wantsAutoload, webGpuAvailable, type BrowserLlmState } from '../agent/browserLlm';
 import type { Action, AgentMessage, BanditState, Belief, FeedbackKind, Goal, Outcome, ScoredAction, SensorSnapshot, StateMusicMap, TimelineEvent } from '../agent/types';
 import { NODE_BY_ID, mapWeight } from '../maps/musicMap';
 import { sensoryPoint, type SensoryPoint } from '../maps/sensory';
@@ -38,6 +39,7 @@ export interface SessionUI {
   events: TimelineEvent[];
   agentLog: AgentMessage[];
   agentModel: string;
+  browserLlm: BrowserLlmState;
   agentReady: boolean;
   agentPending: number;
   agentError: string;
@@ -72,6 +74,7 @@ const INITIAL: SessionUI = {
   events: [],
   agentLog: [],
   agentModel: '',
+  browserLlm: { status: 'off', progress: 0, text: '' },
   agentReady: false,
   agentPending: 0,
   agentError: '',
@@ -105,7 +108,7 @@ export function useSession() {
   const agentEpoch = useRef(0);
   const agentQueue = useRef(Promise.resolve());
   const agentAbort = useRef<AbortController | null>(null);
-  const agentMode = useRef<'llm' | 'rules'>('rules');
+  const agentMode = useRef<'llm' | 'browser' | 'rules'>('rules');
   const agentPending = useRef(0);
   const run = useRef({
     active: false,
@@ -182,9 +185,11 @@ export function useSession() {
       try {
         let result: AgentResult;
         let fallback = '';
-        if (agentMode.current === 'llm') {
+        if (agentMode.current !== 'rules') {
           try {
-            result = await requestAgents(request, controller.signal);
+            result = agentMode.current === 'browser'
+              ? await runBrowserAgents(request, controller.signal)
+              : await requestAgents(request, controller.signal);
           } catch (error) {
             if (controller.signal.aborted) throw error;
             fallback = `${error instanceof Error ? error.message : 'The model failed.'} The rule-based agents handled this one.`;
@@ -206,7 +211,7 @@ export function useSession() {
         pushEvent('mapping', `${result.model} · ${changed ? 'Applied' : 'Held'} ${mappingNote}`);
         if (outcome) outcome.mode = result.model === RULE_MODEL ? "rule-agents" : `llm:${result.model}`;
         save();
-        setUi((p) => ({ ...p, agentReady: true, agentModel: result.model, agentError: '', stateMap: run.current.stateMap, lastNote: outcome && p.lastOutcome === outcome ? mappingNote : p.lastNote, events: [...run.current.events] }));
+        setUi((p) => ({ ...p, agentReady: true, agentModel: fallback ? p.agentModel : result.model, agentError: '', stateMap: run.current.stateMap, lastNote: outcome && p.lastOutcome === outcome ? mappingNote : p.lastNote, events: [...run.current.events] }));
       } catch (error) {
         if (epoch !== agentEpoch.current || controller.signal.aborted) return;
         const message = error instanceof Error ? error.message : 'Agent analysis failed. No mapping change applied.';
@@ -515,15 +520,34 @@ export function useSession() {
   }, []);
   const setTargetCadence = useCallback((targetCadence: number) => setUi((p) => ({ ...p, targetCadence })), []);
 
+  const enableBrowserAgents = useCallback(() => {
+    if (!webGpuAvailable()) {
+      setUi((p) => ({ ...p, browserLlm: { status: 'unsupported', progress: 0, text: 'This browser has no WebGPU. Try desktop Chrome or Edge.' } }));
+      return;
+    }
+    setUi((p) => p.browserLlm.status === 'loading' || p.browserLlm.status === 'ready' ? p : { ...p, browserLlm: { status: 'loading', progress: 0, text: 'Starting…' } });
+    loadBrowserLlm((progress, text) => setUi((p) => ({ ...p, browserLlm: { status: 'loading', progress, text } })))
+      .then(() => {
+        agentMode.current = 'browser';
+        setUi((p) => ({ ...p, agentModel: BROWSER_MODEL_LABEL, agentReady: true, browserLlm: { status: 'ready', progress: 1, text: 'Loaded' } }));
+      })
+      .catch((error) => setUi((p) => ({ ...p, browserLlm: { status: 'error', progress: 0, text: error instanceof Error ? error.message : 'Could not load the model.' } })));
+  }, []);
+  const enableBrowserAgentsRef = useRef(enableBrowserAgents);
+  enableBrowserAgentsRef.current = enableBrowserAgents;
+
   useEffect(() => {
     const controller = new AbortController();
     void agentHealth(controller.signal).then((health) => {
+      if (agentMode.current === 'browser') return;
       agentMode.current = health.ready ? 'llm' : 'rules';
       setUi((p) => ({ ...p, agentModel: health.ready ? health.model : RULE_MODEL, agentReady: true, agentError: '' }));
+      if (!health.ready && wantsAutoload()) enableBrowserAgentsRef.current();
     }).catch(() => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || agentMode.current === 'browser') return;
       agentMode.current = 'rules';
       setUi((p) => ({ ...p, agentModel: RULE_MODEL, agentReady: true, agentError: '' }));
+      if (wantsAutoload()) enableBrowserAgentsRef.current();
     });
     return () => controller.abort();
   }, []);
@@ -536,5 +560,5 @@ export function useSession() {
     hubRef.current?.stop();
   }, []);
 
-  return { ui, start, stop, sendFeedback, switchTrack, togglePause, setVolume, randomizePosition, clearMemory, setGoal, setTargetCadence };
+  return { ui, start, stop, sendFeedback, switchTrack, togglePause, setVolume, randomizePosition, clearMemory, setGoal, setTargetCadence, enableBrowserAgents };
 }

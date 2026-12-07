@@ -8,6 +8,7 @@ import { SensorStreams } from './components/SensorStreams';
 import { AgentChat } from './components/AgentChat';
 import { MUSIC_NODES } from './maps/musicMap';
 import { RULE_MODEL } from './agent/ruleAgents';
+import { SettingIcons } from './components/SettingIcons';
 import { FAMILY_COLOR } from './maps/pca';
 import type { Goal, ScoredAction } from './agent/types';
 import { settingDescription } from './agent/perception';
@@ -61,7 +62,7 @@ function candidateRow(s: ScoredAction, selectedId: string | null): ReactNode {
 }
 
 export default function App() {
-  const { ui, start, stop, sendFeedback, switchTrack, togglePause, setVolume, randomizePosition, clearMemory, setGoal, setTargetCadence } = useSession();
+  const { ui, start, stop, sendFeedback, switchTrack, togglePause, setVolume, randomizePosition, clearMemory, setGoal, setTargetCadence, enableBrowserAgents } = useSession();
   const [page, setPage] = useState<'listen' | 'agent' | 'maps'>('listen');
   const snap = ui.snapshot;
   const sel = ui.selected;
@@ -82,7 +83,7 @@ export default function App() {
           <span className="brand__mark" aria-hidden="true"><i /><i /><i /><i /></span>
           <h1>Resonance</h1>
         </div>
-        <span className="mode-label" title={ui.agentModel || ui.agentError}>{ui.agentPending ? 'Agents analyzing' : !ui.agentModel ? 'Connecting' : ui.agentModel === RULE_MODEL ? 'Rule agents' : 'LLM agents'}</span>
+        <span className="mode-label" title={ui.agentModel || ui.agentError}>{ui.agentPending ? 'Agents analyzing' : !ui.agentModel ? 'Connecting' : ui.agentModel === RULE_MODEL ? 'Rule agents' : ui.browserLlm.status === 'ready' ? 'In-browser LLM' : 'LLM agents'}</span>
         <nav className="tabs" aria-label="Pages">
           {(['listen', 'agent', 'maps'] as const).map((tab) => (
             <button key={tab} className={`tab ${page === tab ? 'tab--on' : ''}`} onClick={() => setPage(tab)} aria-current={page === tab ? 'page' : undefined}>
@@ -117,6 +118,7 @@ export default function App() {
               {snap && (
                 <section className="setting" aria-label="Current simulated setting">
                   <span className="setting__label">Simulated setting</span>
+                  <SettingIcons activity={snap.activity} noiseBand={snap.noiseBand} locationLabel={snap.locationLabel} />
                   <p className="setting__description">{settingDescription(snap)}</p>
                   <p className="setting__metrics">
                     <span>{snap.timeOfDay}</span>
@@ -169,7 +171,7 @@ export default function App() {
             </section>
           ) : (
             <div className="agent-page">
-              <AgentChat messages={ui.agentLog} selection={ui.selection?.summary} model={ui.agentModel} pending={ui.agentPending} error={ui.agentError} />
+              <AgentChat messages={ui.agentLog} selection={ui.selection?.summary} model={ui.agentModel} pending={ui.agentPending} error={ui.agentError} browserLlm={ui.browserLlm} onEnableBrowserLlm={enableBrowserAgents} />
 
               <details className="disclosure">
                 <summary>Sensors &amp; playback <span>{snap ? `${snap.activity} · ${snap.noiseBand}` : 'idle'}</span></summary>
